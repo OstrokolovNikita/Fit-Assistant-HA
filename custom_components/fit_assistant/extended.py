@@ -28,7 +28,9 @@ def capabilities(entity, state, a):
         return {}
     domain = entity.partition('.')[0]
     f = a.get('supported_features',0)
-    if type(f) is not int:
+    if isinstance(f, int) and not isinstance(f, bool):
+        f = int(f)
+    else:
         f = 0
     c = {}
     if domain == 'climate':
