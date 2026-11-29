@@ -10,6 +10,7 @@ from .protocol import matches, action_allowed
 from .layout import decorate
 from .trend import get_trends, number
 from .dimming import dimmable, level, service_data
+from .extended import capabilities, command
 
 
 def reply(data, status=200):
@@ -56,6 +57,15 @@ class BaseView(HomeAssistantView):
             if item['control'] and state and dimmable(entity, state.attributes):
                 item['dimmable'] = True
                 item['brightness'] = level(state.attributes)
+            if state and entity in controls:
+                cap = capabilities(entity, value, state.attributes)
+                if cap:
+                    item['extended'] = True
+                    item['capabilities'] = cap
+            if state and entity.startswith('cover.'):
+                pos = state.attributes.get('current_position')
+                if type(pos) in (int, float) and 0 <= pos <= 100:
+                    item['position'] = round(pos)
             result.append(item)
         return decorate(result, entry.options)
 
@@ -116,7 +126,7 @@ class DashboardView(BaseView):
                     if trend:
                         item["history"] = trend
         return reply({"status": "ok", "name": entry.title[:40], "items": items,
-                      "language": entry.options.get("language", "en"),
+                      "language": entry.options.get("language", "ru"),
                       "keep_seconds": entry.options.get("keep_seconds", 15),
                       "profile_id": entry.entry_id,
                       "addresses": {"internal_url": entry.options.get("internal_url", self.hass.config.internal_url or ""),
@@ -150,14 +160,25 @@ class ActionView(BaseView):
         if entry is None:
             return reply({'status': 'denied'}, 403)
         entity, action = body.get('entity'), body.get('action')
-        if not action_allowed(entity, action, entry.options.get('controls', [])):
+        controls = entry.options.get('controls', [])
+        if not isinstance(entity, str) or entity not in controls:
             return reply({'status': 'denied'}, 403)
         state = self.hass.states.get(entity)
-        if state is None or state.state not in ('on', 'off'):
+        if state is None or state.state == 'unavailable' or (state.state == 'unknown' and not entity.startswith('scene.')):
             return reply({'status': 'unavailable'}, 409)
-        data = service_data(entity, action, state.attributes, body)
-        if data is None:
-            return reply({'status': 'bad_request'}, 400)
+        if action_allowed(entity, action, controls):
+            if state.state not in ('on', 'off') or set(body) - {'entity', 'action', 'brightness_pct'}:
+                return reply({'status': 'bad_request'}, 400)
+            data = service_data(entity, action, state.attributes, body)
+            if data is None:
+                return reply({'status': 'bad_request'}, 400)
+        else:
+            result = command(entity, state.state, state.attributes, body)
+            if result is None:
+                return reply({'status': 'bad_request'}, 400)
+            action, data = result
+        if not self.hass.services.has_service(entity.partition('.')[0], action):
+            return reply({'status': 'unavailable'}, 409)
         if entry.entry_id in self.hub['busy']:
             return reply({'status': 'busy'}, 409)
         self.hub['busy'].add(entry.entry_id)

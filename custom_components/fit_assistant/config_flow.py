@@ -107,9 +107,9 @@ class FitOptionsFlow(config_entries.OptionsFlow):
                 values['keep_seconds'] = int(user_input.get('keep_seconds', old.get('keep_seconds', 15)))
                 if values['keep_seconds'] not in (5, 10, 15, 30):
                     values['keep_seconds'] = 15
-                values['language'] = user_input.get('language', old.get('language', 'en'))
+                values['language'] = user_input.get('language', old.get('language', 'ru'))
                 if values['language'] not in ('en', 'ru'):
-                    values['language'] = 'en'
+                    values['language'] = 'ru'
                 pairing_error = apply_pairing(values, self.hass.data[DOMAIN]['pool'], code, revoke)
                 if pairing_error:
                     errors['base'] = pairing_error
@@ -128,7 +128,7 @@ class FitOptionsFlow(config_entries.OptionsFlow):
             choices.append({'value':entity,'label':state.name if state else entity})
         schema[vol.Optional('home_entity', default=home_entity(old, ids) or '__none__')] = dropdown(choices)
         schema[vol.Optional('keep_seconds', default=str(old.get('keep_seconds',15) if old.get('keep_seconds',15) in (5,10,15,30) else 15))] = dropdown([{'value':str(n),'label':str(n)} for n in (5,10,15,30)])
-        schema[vol.Optional('language', default=old.get('language','en') if old.get('language','en') in ('en','ru') else 'en')] = dropdown([{'value':'en','label':'English'}, {'value':'ru','label':'Русский'}])
+        schema[vol.Optional('language', default=old.get('language','ru') if old.get('language','ru') in ('en','ru') else 'ru')] = dropdown([{'value':'en','label':'English'}, {'value':'ru','label':'Русский'}])
         schema[vol.Optional('edit_cards', default=False)] = bool
         schema[vol.Optional('internal_url', default=old.get('internal_url', self.hass.config.internal_url or ''))] = str
         schema[vol.Optional('external_url', default=old.get('external_url', self.hass.config.external_url or ''))] = str
