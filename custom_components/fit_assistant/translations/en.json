@@ -41,7 +41,7 @@
       },
       "card": {
         "title": "Card layout",
-        "description": "Entity: {entity}. Empty label uses HA name, empty room uses HA area. Choose the second authorized key for a dual-key switch.",
+        "description": "Entity: {entity}. Select authorized devices of the same type for a group (up to three keys or six devices).",
         "data": {
           "label": "Watch label",
           "group": "Room (empty = HA area)",
@@ -52,7 +52,9 @@
           "precision": "Decimal places (-1 = auto)",
           "background": "Screen gradient background",
           "history_hours": "Sensor history, hours (0 = off)",
-          "pair_with": "Second key (combine cards)"
+          "pair_with": "Second key (combine cards)",
+          "group_members": "Group with devices",
+          "favorite": "Add to favorites"
         }
       }
     },

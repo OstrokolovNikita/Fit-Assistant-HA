@@ -70,6 +70,17 @@ def capabilities(entity, state, a):
             if isinstance(rgb,(list,tuple)) and len(rgb)==3 and all(bounded(x,0,255) for x in rgb): c['color']=[round(x) for x in rgb]
             hs=a.get('hs_color')
             if isinstance(hs,(list,tuple)) and len(hs)==2 and bounded(hs[0],0,360) and bounded(hs[1],0,100): c['hs']=[hs[0],hs[1]]
+    elif domain in ('vacuum','media_player'):
+        if domain=='vacuum':
+            # Stable HA VacuumEntityFeature flags.
+            flags=((8192,'start'),(4,'pause'),(8,'stop'),(16,'return_to_base'),(512,'locate'))
+        else:
+            flags=((128,'turn_on'),(256,'turn_off'),(16384,'media_play'),(1,'media_pause'),(4096,'media_stop'),(16,'media_previous_track'),(32,'media_next_track'),(1024,'volume_up'),(1024,'volume_down'))
+        c['commands']=[name for mask,name in flags if f & mask]
+        if domain=='media_player' and f & 4:
+            c['speed']=True
+            if bounded(a.get('volume_level'),0,1): c['value']=round(a['volume_level']*100)
+        if not c['commands'] and not c.get('speed'): return {}
     elif domain in ('scene','script'):
         c['activate']=True
     if c: c['kind']=domain
@@ -101,6 +112,10 @@ def command(entity, state, attrs, body):
     elif k=='light':
         if action=='set_color_temp' and 'min' in c and type(v) is int and c['min']<=v<=c['max']: data['color_temp_kelvin']=v;action='turn_on'
         elif action=='set_hs_color' and c.get('rgb') and isinstance(v,list) and len(v)==2 and bounded(v[0],0,360) and bounded(v[1],0,100): data['hs_color']=v;action='turn_on'
+        else: return None
+    elif k in ('vacuum','media_player'):
+        if action in c.get('commands',[]) and 'value' not in body: pass
+        elif k=='media_player' and action=='volume_set' and c.get('speed') and type(v) is int and 0<=v<=100: data['volume_level']=v/100
         else: return None
     elif k in ('scene','script') and action=='activate' and 'value' not in body: action='turn_on'
     else: return None

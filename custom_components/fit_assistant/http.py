@@ -11,7 +11,7 @@ from .layout import decorate
 from .trend import get_trends, number
 from .dimming import dimmable, level, service_data
 from .extended import capabilities, command
-from .pairs import pairable, group_cards, channel_target
+from .groups import family, combine, target_bodies
 from .route_hints import pairing_origin, normalize_origin
 
 
@@ -68,9 +68,9 @@ class BaseView(HomeAssistantView):
                 pos = state.attributes.get('current_position')
                 if type(pos) in (int, float) and 0 <= pos <= 100:
                     item['position'] = round(pos)
-            item['_pairable'] = entity in controls and pairable(entity, state.attributes if state else {})
+            item['_family'] = family(entity, state.attributes if state else {}) if entity in controls else ''
             result.append(item)
-        return group_cards(decorate(result, entry.options), entry.options)
+        return combine(decorate(result, entry.options), entry.options)
 
 
 class PairView(BaseView):
@@ -192,34 +192,42 @@ class ActionView(BaseView):
         controls = entry.options.get('controls', [])
         if not isinstance(entity, str) or entity not in controls:
             return reply({'status': 'denied'}, 403)
-        if action == 'set_channel':
-            target = channel_target(self.items(entry), controls, body)
-            if target is None:
-                return reply({'status': 'denied'}, 403)
-            entity, action = target
-            body = {'entity': entity, 'action': action}
-        state = self.hass.states.get(entity)
-        if state is None or state.state == 'unavailable' or (state.state == 'unknown' and not entity.startswith('scene.')):
-            return reply({'status': 'unavailable'}, 409)
-        if action_allowed(entity, action, controls):
-            if state.state not in ('on', 'off') or set(body) - {'entity', 'action', 'brightness_pct'}:
-                return reply({'status': 'bad_request'}, 400)
-            data = service_data(entity, action, state.attributes, body)
-            if data is None:
-                return reply({'status': 'bad_request'}, 400)
-        else:
-            result = command(entity, state.state, state.attributes, body)
-            if result is None:
-                return reply({'status': 'bad_request'}, 400)
-            action, data = result
-        if not self.hass.services.has_service(entity.partition('.')[0], action):
-            return reply({'status': 'unavailable'}, 409)
+        targets = target_bodies(self.items(entry), controls, body)
+        if not targets:
+            return reply({'status': 'denied'}, 403)
+        calls = []
+        for target in targets:
+            entity, action = target.get('entity'), target.get('action')
+            state = self.hass.states.get(entity)
+            if state is None or state.state == 'unavailable' or (state.state == 'unknown' and not entity.startswith('scene.')):
+                return reply({'status': 'unavailable'}, 409)
+            if action_allowed(entity, action, controls):
+                if state.state not in ('on', 'off') or set(target) - {'entity','action','brightness_pct'}:
+                    return reply({'status': 'bad_request'}, 400)
+                data = service_data(entity, action, state.attributes, target)
+                if data is None:
+                    return reply({'status': 'bad_request'}, 400)
+            else:
+                result = command(entity, state.state, state.attributes, target)
+                if result is None:
+                    return reply({'status': 'bad_request'}, 400)
+                action, data = result
+            domain = entity.partition('.')[0]
+            if not self.hass.services.has_service(domain, action):
+                return reply({'status': 'unavailable'}, 409)
+            calls.append((domain,action,data))
+        # Validate every member first; one HA service call for common-domain commands.
+        if len(calls)>1:
+            domain,action,first=calls[0]
+            payload={k:v for k,v in first.items() if k!='entity_id'}
+            if all(d==domain and act==action and {k:v for k,v in data.items() if k!='entity_id'}==payload for d,act,data in calls):
+                calls=[(domain,action,{**payload,'entity_id':[data['entity_id'] for _,_,data in calls]})]
         if entry.entry_id in self.hub['busy']:
             return reply({'status': 'busy'}, 409)
         self.hub['busy'].add(entry.entry_id)
         try:
-            await self.hass.services.async_call(entity.split('.')[0], action,
-                data, blocking=True, context=Context())
+            for domain, action, data in calls:
+                await self.hass.services.async_call(domain, action, data, blocking=True, context=Context())
         except Exception:
             return reply({'status': 'service_failed'}, 502)
         finally:

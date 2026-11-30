@@ -7,7 +7,7 @@ from .const import DOMAIN, MAX_ENTITIES, READ_DOMAINS, CONTROL_DOMAINS
 from .layout import THEMES, ICONS, BACKGROUNDS, room_name, home_entity
 from .trend import PERIODS
 from .protocol import apply_pairing
-from .pairs import NONE, pairable, choices_for
+from .groups import family, member_choices
 
 
 def route_url(raw, external=False):
@@ -101,7 +101,7 @@ class FitOptionsFlow(config_entries.OptionsFlow):
             else:
                 values = {**old, **values, 'internal_url': local, 'external_url': external}
                 ids = selected(values)
-                values['cards'] = {k:{key: value for key, value in v.items() if key != 'favorite'} for k,v in old.get('cards', {}).items() if k in ids}
+                values['cards'] = {k:dict(v) for k,v in old.get('cards', {}).items() if k in ids}
                 values['home_entity'] = user_input.get('home_entity', home_entity(old, ids))
                 if values['home_entity'] not in ids:
                     values['home_entity'] = None
@@ -157,12 +157,11 @@ class FitOptionsFlow(config_entries.OptionsFlow):
         entity = self._entity
         cards = self._values['cards']
         current = cards.get(entity, {})
-        eligible = []
+        families = {}
         for candidate in self._values.get('controls', []):
             state = self.hass.states.get(candidate)
-            if pairable(candidate, state.attributes if state else {}):
-                eligible.append(candidate)
-        pair_choices = choices_for(entity, self._values, eligible)
+            families[candidate] = family(candidate, state.attributes if state else {})
+        pair_choices = member_choices(entity, self._values, families)
         errors = {}
         if user_input is not None:
             label = user_input.get('label', '').strip()
@@ -173,8 +172,8 @@ class FitOptionsFlow(config_entries.OptionsFlow):
             icon = user_input.get('icon', 'auto')
             precision = int(user_input.get('precision', -1))
             history_hours = int(user_input.get('history_hours', 12))
-            pair_with = user_input.get('pair_with', NONE)
-            if pair_with != NONE and pair_with not in pair_choices:
+            members = user_input.get('group_members', [])
+            if not isinstance(members,list) or any(not isinstance(x,str) or x not in pair_choices for x in members) or len(set(members))!=len(members) or len(members)>(2 if families.get(entity)=='pair' else 5):
                 errors['base'] = 'invalid_pair'
             elif len(label)>60 or len(group)>24 or theme not in THEMES or background not in BACKGROUNDS or icon not in ICONS or not -1<=precision<=3 or not 1<=order<=99 or history_hours not in PERIODS:
                 errors['base'] = 'invalid_card'
@@ -182,8 +181,8 @@ class FitOptionsFlow(config_entries.OptionsFlow):
                 return self.async_abort(reason='profile_changed')
             else:
                 cards[entity] = {'label':label,'group':group,'theme':theme,'background':background,'order':order,'icon':icon,'precision':precision,'history_hours':history_hours}
-                if pair_with != NONE:
-                    cards[entity]['pair_with'] = pair_with
+                cards[entity]['group_members'] = members
+                cards[entity]['favorite'] = bool(user_input.get('favorite',False))
                 if user_input.get('another'):
                     return await self.async_step_choose_card()
                 return self.async_create_entry(title='', data=self._values)
@@ -197,14 +196,16 @@ class FitOptionsFlow(config_entries.OptionsFlow):
             vol.Required('icon', default=current.get('icon','auto')): dropdown([{'value':k,'label':n} for k,n in zip(ICONS,(('Автоматически','Температура','Влажность','Лампочка','Люстра','Светодиодная лента','Выключатель','Розетка','Климат','Шторы','Датчик','Движение','Дверь','Батарея') if self.hass.config.language == 'ru' else ('Automatic','Temperature','Humidity','Bulb','Chandelier','LED strip','Switch','Socket','Climate','Cover','Sensor','Motion','Door','Battery')))]),
             vol.Required('precision', default=current.get('precision',-1)): selector.NumberSelector(selector.NumberSelectorConfig(min=-1,max=3,step=1,mode=selector.NumberSelectorMode.BOX)),
             vol.Required('history_hours', default=str(current.get('history_hours',12))): dropdown([{'value':str(h),'label':str(h) if h else ('Выключено' if self.hass.config.language == 'ru' else 'Off')} for h in PERIODS]),
+            vol.Optional('favorite', default=bool(current.get('favorite',False))): bool,
             vol.Optional('another', default=False): bool,
         }
         if pair_choices:
             ru = self.hass.config.language == 'ru'
-            options = [{'value': NONE, 'label': 'Нет' if ru else 'None'}]
+            options = []
             for candidate in pair_choices:
                 state = self.hass.states.get(candidate)
                 options.append({'value': candidate, 'label': f'{state.name if state else candidate} ({candidate})'})
-            old_pair = current.get('pair_with', NONE)
-            schema[vol.Optional('pair_with', default=old_pair if old_pair in pair_choices else NONE)] = dropdown(options)
+            old_members=current.get('group_members')
+            if old_members is None: old_members=[current.get('pair_with')]
+            schema[vol.Optional('group_members', default=[x for x in old_members if x in pair_choices])] = selector.SelectSelector(selector.SelectSelectorConfig(options=options,multiple=True,mode=selector.SelectSelectorMode.DROPDOWN))
         return self.async_show_form(step_id='card', data_schema=vol.Schema(schema), errors=errors, description_placeholders={'entity':entity})
