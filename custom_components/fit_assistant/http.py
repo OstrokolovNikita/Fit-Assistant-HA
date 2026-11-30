@@ -12,6 +12,7 @@ from .trend import get_trends, number
 from .dimming import dimmable, level, service_data
 from .extended import capabilities, command
 from .pairs import pairable, group_cards, channel_target
+from .route_hints import pairing_origin, normalize_origin
 
 
 def reply(data, status=200):
@@ -80,7 +81,20 @@ class PairView(BaseView):
         # A pending code grants no access. An admin may approve it for any existing profile.
         if not self.entries():
             return reply({'status': 'closed'}, 403)
-        result = self.hub['pool'].start()
+        origin = ''
+        if request.can_read_body:
+            try:
+                # Existing clients may send an empty body or {}. Bound the optional hint.
+                raw = await request.content.read(1025)
+                if len(raw) > 1024 or not request.content.at_eof():
+                    return reply({'status': 'bad_request'}, 400)
+                body = json.loads(raw) if raw else {}
+                if not isinstance(body, dict):
+                    return reply({'status': 'bad_request'}, 400)
+                origin = pairing_origin(body.get('origin'), request.host)
+            except (ValueError, TypeError, UnicodeError):
+                return reply({'status': 'bad_request'}, 400)
+        result = self.hub['pool'].start(origin)
         if result is None:
             return reply({'status': 'rate_limited'}, 429)
         code, token = result
@@ -127,12 +141,23 @@ class DashboardView(BaseView):
                     item["history_status"] = status
                     if trend:
                         item["history"] = trend
+        local = entry.options.get("internal_url") or getattr(self.hass.config, "internal_url", "") or ""
+        external = entry.options.get("external_url") or getattr(self.hass.config, "external_url", "") or ""
+        if not local:
+            try:
+                from homeassistant.helpers.network import get_url
+                local = get_url(self.hass, allow_external=False, allow_cloud=False)
+            except Exception:
+                local = ""
+        local = normalize_origin(local)
+        external = normalize_origin(external)
+        if not external.startswith("https://"):
+            external = ""
         return reply({"status": "ok", "name": entry.title[:40], "items": items,
                       "language": entry.options.get("language", "ru"),
                       "keep_seconds": entry.options.get("keep_seconds", 15),
                       "profile_id": entry.entry_id,
-                      "addresses": {"internal_url": entry.options.get("internal_url", self.hass.config.internal_url or ""),
-                                    "external_url": entry.options.get("external_url", self.hass.config.external_url or "")}})
+                      "addresses": {"internal_url": local, "external_url": external}})
 
 
 class ActionView(BaseView):
