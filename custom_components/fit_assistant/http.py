@@ -11,6 +11,7 @@ from .layout import decorate
 from .trend import get_trends, number
 from .dimming import dimmable, level, service_data
 from .extended import capabilities, command
+from .pairs import pairable, group_cards, channel_target
 
 
 def reply(data, status=200):
@@ -66,8 +67,9 @@ class BaseView(HomeAssistantView):
                 pos = state.attributes.get('current_position')
                 if type(pos) in (int, float) and 0 <= pos <= 100:
                     item['position'] = round(pos)
+            item['_pairable'] = entity in controls and pairable(entity, state.attributes if state else {})
             result.append(item)
-        return decorate(result, entry.options)
+        return group_cards(decorate(result, entry.options), entry.options)
 
 
 class PairView(BaseView):
@@ -163,6 +165,12 @@ class ActionView(BaseView):
         controls = entry.options.get('controls', [])
         if not isinstance(entity, str) or entity not in controls:
             return reply({'status': 'denied'}, 403)
+        if action == 'set_channel':
+            target = channel_target(self.items(entry), controls, body)
+            if target is None:
+                return reply({'status': 'denied'}, 403)
+            entity, action = target
+            body = {'entity': entity, 'action': action}
         state = self.hass.states.get(entity)
         if state is None or state.state == 'unavailable' or (state.state == 'unknown' and not entity.startswith('scene.')):
             return reply({'status': 'unavailable'}, 409)

@@ -41,7 +41,7 @@
       },
       "card": {
         "title": "Card layout",
-        "description": "Version 0.3.21. Entity: {entity}. Empty name uses HA name; empty room uses HA area. Set the favorite in main settings.",
+        "description": "Entity: {entity}. Empty label uses HA name, empty room uses HA area. Choose the second authorized key for a dual-key switch.",
         "data": {
           "label": "Watch label",
           "group": "Room (empty = HA area)",
@@ -51,7 +51,8 @@
           "icon": "Icon",
           "precision": "Decimal places (-1 = auto)",
           "background": "Screen gradient background",
-          "history_hours": "Sensor history, hours (0 = off)"
+          "history_hours": "Sensor history, hours (0 = off)",
+          "pair_with": "Second key (combine cards)"
         }
       }
     },
@@ -60,7 +61,8 @@
       "invalid_code": "Invalid or expired code. Get a new code on the watch.",
       "revoke_first": "Enter a code or revoke access, not both.",
       "invalid_card": "Label up to 60 characters, section up to 24.",
-      "invalid_address": "Use http://192.168.1.10:8123 or https://ha.example.org, without a path or credentials. External address must be HTTPS."
+      "invalid_address": "Use http://192.168.1.10:8123 or https://ha.example.org, without a path or credentials. External address must be HTTPS.",
+      "invalid_pair": "Choose an unused authorized key."
     },
     "abort": {
       "profile_changed": "Profile changed. Reopen settings."
