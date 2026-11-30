@@ -85,9 +85,11 @@ class PairView(BaseView):
         if request.can_read_body:
             try:
                 # Existing clients may send an empty body or {}. Bound the optional hint.
-                raw = await request.content.read(1025)
-                if len(raw) > 1024 or not request.content.at_eof():
+                try:
+                    raw = await request.content.readexactly(1025)
                     return reply({'status': 'bad_request'}, 400)
+                except asyncio.IncompleteReadError as exc:
+                    raw = exc.partial
                 body = json.loads(raw) if raw else {}
                 if not isinstance(body, dict):
                     return reply({'status': 'bad_request'}, 400)
@@ -141,8 +143,8 @@ class DashboardView(BaseView):
                     item["history_status"] = status
                     if trend:
                         item["history"] = trend
-        local = entry.options.get("internal_url") or getattr(self.hass.config, "internal_url", "") or ""
-        external = entry.options.get("external_url") or getattr(self.hass.config, "external_url", "") or ""
+        local = entry.options.get("internal_url") or getattr(getattr(self.hass, "config", None), "internal_url", "") or ""
+        external = entry.options.get("external_url") or getattr(getattr(self.hass, "config", None), "external_url", "") or ""
         if not local:
             try:
                 from homeassistant.helpers.network import get_url
