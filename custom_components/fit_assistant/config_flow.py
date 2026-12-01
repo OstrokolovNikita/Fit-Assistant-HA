@@ -183,6 +183,8 @@ class FitOptionsFlow(config_entries.OptionsFlow):
                 cards[entity] = {'label':label,'group':group,'theme':theme,'background':background,'order':order,'icon':icon,'precision':precision,'history_hours':history_hours}
                 cards[entity]['group_members'] = members
                 cards[entity]['favorite'] = bool(user_input.get('favorite',False))
+                if entity.startswith('light.') and entity in self._values.get('controls', []):
+                    cards[entity]['advanced_controls'] = bool(user_input.get('advanced_controls', True))
                 if user_input.get('another'):
                     return await self.async_step_choose_card()
                 return self.async_create_entry(title='', data=self._values)
@@ -199,6 +201,8 @@ class FitOptionsFlow(config_entries.OptionsFlow):
             vol.Optional('favorite', default=bool(current.get('favorite',False))): bool,
             vol.Optional('another', default=False): bool,
         }
+        if entity.startswith('light.') and entity in self._values.get('controls', []):
+            schema[vol.Optional('advanced_controls', default=bool(current.get('advanced_controls', True)))] = bool
         if pair_choices:
             ru = self.hass.config.language == 'ru'
             options = []

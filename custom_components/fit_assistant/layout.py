@@ -30,6 +30,8 @@ def decorate(items, options):
         item['background'] = cfg.get('background') if cfg.get('background') in BACKGROUNDS else 'auto'
         item['home'] = item['id'] == pinned
         item['favorite'] = bool(cfg.get('favorite', False)) or item['home']
+        if item['id'].startswith('light.'):
+            item['advanced_controls'] = cfg.get('advanced_controls', True) is not False
         if item['id'].startswith('sensor.'):
             item['history_hours'] = cfg.get('history_hours', 12)
         item['icon'] = cfg.get('icon') if cfg.get('icon') in ICONS else 'auto'

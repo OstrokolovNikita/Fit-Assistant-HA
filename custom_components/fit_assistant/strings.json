@@ -54,7 +54,8 @@
           "history_hours": "Sensor history, hours (0 = off)",
           "pair_with": "Second key (combine cards)",
           "group_members": "Group with devices",
-          "favorite": "Add to favorites"
+          "favorite": "Add to favorites",
+          "advanced_controls": "Show advanced light controls"
         }
       }
     },
