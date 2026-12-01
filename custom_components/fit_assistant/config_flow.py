@@ -157,6 +157,13 @@ class FitOptionsFlow(config_entries.OptionsFlow):
         entity = self._entity
         cards = self._values['cards']
         current = cards.get(entity, {})
+        # The form falls back to its field name when HA cannot load translations.
+        # Keep the persisted option key language-independent.
+        advanced_field = (
+            'Расширенное управление освещением (цвет и цветовая температура; без галочки — включение и выключение)'
+            if self.hass.config.language == 'ru' else
+            'Advanced lighting controls (color and color temperature; unchecked — on and off)'
+        )
         families = {}
         for candidate in self._values.get('controls', []):
             state = self.hass.states.get(candidate)
@@ -184,7 +191,7 @@ class FitOptionsFlow(config_entries.OptionsFlow):
                 cards[entity]['group_members'] = members
                 cards[entity]['favorite'] = bool(user_input.get('favorite',False))
                 if entity.startswith('light.') and entity in self._values.get('controls', []):
-                    cards[entity]['advanced_controls'] = bool(user_input.get('advanced_controls', True))
+                    cards[entity]['advanced_controls'] = bool(user_input.get(advanced_field, user_input.get('advanced_controls', current.get('advanced_controls', True))))
                 if user_input.get('another'):
                     return await self.async_step_choose_card()
                 return self.async_create_entry(title='', data=self._values)
@@ -202,7 +209,7 @@ class FitOptionsFlow(config_entries.OptionsFlow):
             vol.Optional('another', default=False): bool,
         }
         if entity.startswith('light.') and entity in self._values.get('controls', []):
-            schema[vol.Optional('advanced_controls', default=bool(current.get('advanced_controls', True)))] = bool
+            schema[vol.Optional(advanced_field, default=bool(current.get('advanced_controls', True)))] = bool
         if pair_choices:
             ru = self.hass.config.language == 'ru'
             options = []
