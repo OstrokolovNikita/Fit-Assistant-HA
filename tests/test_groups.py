@@ -29,6 +29,23 @@ class GroupTest(unittest.TestCase):
         self.assertEqual(target_bodies(result,ids,body),[dict(entity=ids[2],action='turn_on')])
         self.assertIsNone(target_bodies(result,ids[:2],body))
         self.assertEqual(len(combine(rows,{'controls':ids[:2],'cards':opts['cards']})),3)
+    def test_independent_key_states_and_commands(self):
+        from itertools import product
+        for n in (2, 3):
+            ids = [f'switch.key{i}' for i in range(n)]
+            opts = {'controls':ids,'cards':{ids[0]:{'group_members':ids[1:]}}}
+            for states in product(('off','on','unavailable'), repeat=n):
+                with self.subTest(states=states):
+                    rows = [dict(id=x,name=x,state=s,_family='pair') for x,s in zip(ids,states)]
+                    result = combine(rows,opts)
+                    self.assertEqual(len(result),1)
+                    self.assertEqual(result[0]['state'], 'on' if 'on' in states else 'off' if all(s=='off' for s in states) else 'unavailable')
+                    self.assertEqual(result[0]['capabilities']['channels'],[dict(id=x,state=s) for x,s in zip(ids,states)])
+                    self.assertEqual([x['state'] for x in rows],list(states))
+                    for i,s in enumerate(states):
+                        want = 'on' if s=='off' else 'off'
+                        body = dict(entity=ids[0],action='set_channel',value=[i,want])
+                        self.assertEqual(target_bodies(result,ids,body), None if s=='unavailable' else [dict(entity=ids[i],action='turn_'+want)])
     def test_caps(self):
         self.assertEqual(command('vacuum.a','idle',{'supported_features':8192},{'entity':'vacuum.a','action':'start'}),('start',{'entity_id':'vacuum.a'}))
         self.assertIsNone(command('vacuum.a','idle',{'supported_features':8192},{'entity':'vacuum.a','action':'return_to_base'}))
