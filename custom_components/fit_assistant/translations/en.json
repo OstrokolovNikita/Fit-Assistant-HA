@@ -55,10 +55,14 @@
           "pair_with": "Second key (combine cards)",
           "group_members": "Group with devices",
           "favorite": "Add to favorites",
-          "advanced_controls": "Advanced lighting controls"
+          "advanced_controls": "Advanced lighting controls",
+          "Расширенное управление освещением (цвет и цветовая температура; без галочки — включение и выключение)": "Advanced lighting controls",
+          "Advanced lighting controls (color and color temperature; unchecked — on and off)": "Advanced lighting controls"
         },
         "data_description": {
-          "advanced_controls": "When enabled, tapping the light icon opens color and color temperature controls if supported. When disabled, tapping the icon directly turns the light on or off. Brightness control on the main card remains available."
+          "advanced_controls": "When enabled, tapping the light icon opens color and color temperature controls if supported. When disabled, tapping the icon directly turns the light on or off. Brightness control on the main card remains available.",
+          "Расширенное управление освещением (цвет и цветовая температура; без галочки — включение и выключение)": "When enabled, tapping the light icon opens color and color temperature controls if supported. When disabled, tapping the icon directly turns the light on or off. Brightness control on the main card remains available.",
+          "Advanced lighting controls (color and color temperature; unchecked — on and off)": "When enabled, tapping the light icon opens color and color temperature controls if supported. When disabled, tapping the icon directly turns the light on or off. Brightness control on the main card remains available."
         }
       }
     },
