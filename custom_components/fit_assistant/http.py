@@ -16,7 +16,8 @@ from .route_hints import pairing_origin, normalize_origin
 
 
 def reply(data, status=200):
-    return web.json_response(data, status=status, headers={"Cache-Control": "no-store"})
+    return web.json_response(data, status=status, headers={"Cache-Control": "no-store"},
+                             dumps=lambda value: json.dumps(value, separators=(",", ":")))
 
 
 class BaseView(HomeAssistantView):
