@@ -99,6 +99,8 @@ def combine(items, options):
                 cap['secure']=True
                 cap['position']=False
                 cap['art']='door_on'
+            if kind=='climate' and all(m.get('capabilities',{}).get('art','').startswith('thermostat_') for m in members):
+                cap['art']='thermostat_off' if all(s=='off' for s in states) else 'thermostat_on'
             cap['members'] = [{'id':m['id'],'name':m['name'],'state':m['state'],'capabilities':m.get('capabilities') or {'kind':kind}} for m in members]
             item['capabilities']=cap
             item['state'] = states[0] if all(s==states[0] for s in states) else ('on' if kind=='light' and 'on' in states else 'mixed')

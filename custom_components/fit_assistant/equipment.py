@@ -37,7 +37,10 @@ STATES = {'locked':('Заперт','Locked'),'unlocked':('Отперт','Unlocke
 METRIC_UNITS = {'power':('W','kW','MW'),'energy':('Wh','kWh','MWh','GWh'),'battery':('%',)}
 
 def finite(v):
-    return type(v) in (int,float) and math.isfinite(v)
+    try:
+        return type(v) in (int,float) and math.isfinite(v)
+    except (OverflowError,TypeError):
+        return False
 
 def number(v):
     try:
@@ -90,6 +93,11 @@ def new_caps(entity,state,a):
         c={'kind':'equipment','target_action':'set_humidity','mode_action':'set_mode',
            'on':True,'off':True,'art':'humidity_on'}
         range_data(c,a,'min_humidity','max_humidity','humidity','current_humidity','target_humidity_step','%',True)
+        if 'min' in c:
+            if not 0<=c['min']<=c['max']<=100:
+                for key in ('min','max','target','step'): c.pop(key,None)
+            else:
+                c['step']=1
         modes=choice_list(a.get('available_modes')) if f&1 else []
         if modes:
             c['modes']=modes
@@ -181,22 +189,35 @@ def enhance(item,a,options,states):
                 # Show measured value when available, otherwise clearly show target.
                 val=cur if finite(cur) else target
                 if finite(val):
-                    item['display']=('' if finite(cur) else ('Цель ' if ru else 'Set '))+format(val,'.5g')+c.get('unit','')
+                    prefix=('Выкл. · ' if ru else 'Off · ') if state=='off' else ('Вкл. · ' if ru else 'On · ')
+                    item['display']=prefix+('' if finite(cur) else ('Цель ' if ru else 'Set '))+format(val,'.5g')+c.get('unit','')
                 elif state=='off':
                     item['display']='Выключено' if ru else 'Off'
         if d=='climate' and item.get('icon')=='thermostat' and c.get('kind')=='climate':
             c['art']='thermostat_off' if state=='off' else 'thermostat_on'
+            if a.get('temperature_unit') in ('°C','°F'): c['unit']=a['temperature_unit']
+        if d=='lock' and c.get('kind')=='lock':
+            c['summary']=item.get('display',state)
         if d=='cover' and dc in GATES and c.get('kind')=='cover':
             c['secure']=True
             c['position']=False
             c['art']='door_off' if state=='closed' else 'door_on'
         allowed=options.get('entities',[])
-        def linked(kind):
+        def linked_id(kind):
             eid=cfg.get(kind+'_entity')
-            return metric_text(states.get(eid),kind) if isinstance(eid,str) and eid.startswith('sensor.') and eid in allowed else ''
+            return eid if isinstance(eid,str) and eid.startswith('sensor.') and eid in allowed else None
+        def linked(kind):
+            eid=linked_id(kind)
+            return metric_text(states.get(eid),kind) if eid else ''
+        def direct(keys, unit):
+            for key in keys:
+                value=number(a.get(key))
+                if value is not None: return format(value,'.6g')+' '+unit
+            return ''
         if d=='switch' and item.get('control'):
-            power,energy=linked('power'),linked('energy')
-            if power or energy:
+            power=linked('power') if linked_id('power') else direct(('current_power_w','power_w'),'W')
+            energy=linked('energy') if linked_id('energy') else direct(('total_energy_kwh','energy_kwh'),'kWh')
+            if power or energy or linked_id('power') or linked_id('energy'):
                 # A switch grouped into keys keeps the original per-channel protocol.
                 art='socket' if item.get('icon')=='socket' else 'relay'
                 item['capabilities']={'kind':'power','on':True,'off':True,

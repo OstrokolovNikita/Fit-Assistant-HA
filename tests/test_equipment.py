@@ -41,6 +41,15 @@ class EquipmentTests(unittest.TestCase):
         self.assertEqual(enhance(dict(item),a,opts,states)['capabilities']['power_text'],'23.4 W')
         self.assertNotIn('capabilities',enhance(dict(item),a,{**opts,'entities':[]},states))
         self.assertEqual(enhance(dict(id='binary_sensor.water',state='on',name='Water'),{'device_class':'moisture'},{},states)['display'],'Протечка')
+    def test_direct_and_unavailable_meter(self):
+        e='switch.relay';p='sensor.power'
+        item=dict(id=e,state='on',name='Relay',icon='relay',control=True)
+        opts=dict(controls=[e],entities=[p],cards={})
+        self.assertEqual(enhance(dict(item),{'current_power_w':12.5},opts,{})['capabilities']['power_text'],'12.5 W')
+        opts['cards'][e]={'power_entity':p}
+        cap=enhance(dict(item),{},opts,{p:SimpleNamespace(state='unavailable',attributes={'device_class':'power','unit_of_measurement':'W'})})['capabilities']
+        self.assertEqual(cap['kind'],'power')
+        self.assertEqual(cap['power_text'],'')
     def test_gate_confirmation(self):
         e='cover.gate';a=dict(supported_features=1,device_class='gate')
         self.assertEqual(equipment_command(e,'closed',a,dict(entity=e,action='open_cover',value='confirm')),('open_cover',dict(entity_id=e)))

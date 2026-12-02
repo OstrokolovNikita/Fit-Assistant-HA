@@ -76,7 +76,11 @@ class BaseView(HomeAssistantView):
         if equipment:
             for item in result:
                 state = self.hass.states.get(item['id'])
-                enhance(item, state.attributes if state else {}, entry.options, self.hass.states)
+                attrs = dict(state.attributes) if state else {}
+                if item['id'].startswith(('climate.','water_heater.')):
+                    units = getattr(getattr(getattr(self.hass,'config',None),'units',None),'temperature_unit',None)
+                    if units in ('°C','°F'): attrs.setdefault('temperature_unit',str(units))
+                enhance(item, attrs, entry.options, self.hass.states)
         return combine(result, entry.options)
 
 
