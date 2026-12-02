@@ -12,7 +12,7 @@
       }
     },
     "error": {
-      "invalid_profile": "Use a name up to 40 characters and at most 20 entities."
+      "invalid_profile": "Use a name up to 40 characters and at most 32 entities."
     }
   },
   "options": {
@@ -57,17 +57,23 @@
           "favorite": "Add to favorites",
           "advanced_controls": "Advanced lighting controls",
           "Расширенное управление освещением (цвет и цветовая температура; без галочки — включение и выключение)": "Advanced lighting controls",
-          "Advanced lighting controls (color and color temperature; unchecked — on and off)": "Advanced lighting controls"
+          "Advanced lighting controls (color and color temperature; unchecked — on and off)": "Advanced lighting controls",
+          "power_entity": "Power sensor",
+          "energy_entity": "Energy sensor",
+          "battery_entity": "Vacuum battery sensor"
         },
         "data_description": {
           "advanced_controls": "When enabled, tapping the light icon opens color and color temperature controls if supported. When disabled, tapping the icon directly turns the light on or off. Brightness control on the main card remains available.",
           "Расширенное управление освещением (цвет и цветовая температура; без галочки — включение и выключение)": "When enabled, tapping the light icon opens color and color temperature controls if supported. When disabled, tapping the icon directly turns the light on or off. Brightness control on the main card remains available.",
-          "Advanced lighting controls (color and color temperature; unchecked — on and off)": "When enabled, tapping the light icon opens color and color temperature controls if supported. When disabled, tapping the icon directly turns the light on or off. Brightness control on the main card remains available."
+          "Advanced lighting controls (color and color temperature; unchecked — on and off)": "When enabled, tapping the light icon opens color and color temperature controls if supported. When disabled, tapping the icon directly turns the light on or off. Brightness control on the main card remains available.",
+          "power_entity": "Choose a power sensor already allowed in this profile.",
+          "energy_entity": "Choose accumulated energy from an allowed sensor.",
+          "battery_entity": "Choose a battery sensor from allowed read-only entities."
         }
       }
     },
     "error": {
-      "invalid_profile": "Select at most 20 supported entities.",
+      "invalid_profile": "Select at most 32 supported entities.",
       "invalid_code": "Invalid or expired code. Get a new code on the watch.",
       "revoke_first": "Enter a code or revoke access, not both.",
       "invalid_card": "Label up to 60 characters, section up to 24.",

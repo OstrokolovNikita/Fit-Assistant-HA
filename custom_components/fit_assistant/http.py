@@ -13,6 +13,7 @@ from .dimming import dimmable, level, service_data
 from .extended import capabilities, command
 from .groups import family, combine, target_bodies
 from .route_hints import pairing_origin, normalize_origin
+from .equipment import NEW_DOMAINS, GATES, enhance, equipment_command
 
 
 def reply(data, status=200):
@@ -34,7 +35,7 @@ class BaseView(HomeAssistantView):
         token = request.headers.get('X-Fit-Token', '')
         return next((e for e in self.entries() if matches(token, e.options.get('token_hash'))), None)
 
-    def items(self, entry):
+    def items(self, entry, equipment=False):
         controls = entry.options.get('controls', [])
         entities = list(dict.fromkeys(entry.options.get('entities', []) + controls))[:MAX_ENTITIES]
         result = []
@@ -42,7 +43,7 @@ class BaseView(HomeAssistantView):
         dr = device_registry.async_get(self.hass)
         ar = area_registry.async_get(self.hass)
         for entity in entities:
-            if entity.partition('.')[0] not in READ_DOMAINS:
+            if entity.partition('.')[0] not in READ_DOMAINS or (not equipment and entity.partition('.')[0] in NEW_DOMAINS):
                 continue
             state = self.hass.states.get(entity)
             name = str(state.name if state else entity)[:60]
@@ -71,7 +72,12 @@ class BaseView(HomeAssistantView):
                     item['position'] = round(pos)
             item['_family'] = family(entity, state.attributes if state else {}) if entity in controls else ''
             result.append(item)
-        return combine(decorate(result, entry.options), entry.options)
+        result = decorate(result, entry.options)
+        if equipment:
+            for item in result:
+                state = self.hass.states.get(item['id'])
+                enhance(item, state.attributes if state else {}, entry.options, self.hass.states)
+        return combine(result, entry.options)
 
 
 class PairView(BaseView):
@@ -119,7 +125,7 @@ class DashboardView(BaseView):
             if self.hub['pool'].waiting(request.headers.get('X-Fit-Token','')):
                 return reply({'status': 'pending'})
             return reply({'status': 'denied'}, 403)
-        items = self.items(entry)
+        items = self.items(entry, request.headers.get('X-Fit-Features') == 'equipment1')
         requested = request.query.get("history", "")
 
         def history_key(item):
@@ -136,7 +142,7 @@ class DashboardView(BaseView):
             entry = self.profile(request)
             if entry is None:
                 return reply({"status": "denied"}, 403)
-            items = self.items(entry)
+            items = self.items(entry, request.headers.get('X-Fit-Features') == 'equipment1')
             for item in items:
                 result = results.get(history_key(item))
                 if result and number(item["state"]) is not None:
@@ -193,15 +199,21 @@ class ActionView(BaseView):
         controls = entry.options.get('controls', [])
         if not isinstance(entity, str) or entity not in controls:
             return reply({'status': 'denied'}, 403)
-        targets = target_bodies(self.items(entry), controls, body)
+        targets = target_bodies(self.items(entry, request.headers.get('X-Fit-Features') == 'equipment1'), controls, body)
         if not targets:
             return reply({'status': 'denied'}, 403)
         calls = []
         for target in targets:
             entity, action = target.get('entity'), target.get('action')
             state = self.hass.states.get(entity)
+            equipment = request.headers.get('X-Fit-Features') == 'equipment1'
+            if not equipment and entity.partition('.')[0] in NEW_DOMAINS:
+                return reply({'status': 'denied'}, 403)
             if state is None or state.state == 'unavailable' or (state.state == 'unknown' and not entity.startswith('scene.')):
                 return reply({'status': 'unavailable'}, 409)
+            secure_gate = equipment and entity.startswith('cover.') and state.attributes.get('device_class') in GATES
+            if secure_gate and (action == 'set_cover_position' or (action in ('open_cover','close_cover') and target.get('value') != 'confirm')):
+                return reply({'status': 'bad_request'}, 400)
             if action_allowed(entity, action, controls):
                 if state.state not in ('on', 'off') or set(target) - {'entity','action','brightness_pct'}:
                     return reply({'status': 'bad_request'}, 400)
@@ -209,7 +221,9 @@ class ActionView(BaseView):
                 if data is None:
                     return reply({'status': 'bad_request'}, 400)
             else:
-                result = command(entity, state.state, state.attributes, target)
+                result = equipment_command(entity, state.state, state.attributes, target) if equipment else None
+                if result is None:
+                    result = command(entity, state.state, state.attributes, target)
                 if result is None:
                     return reply({'status': 'bad_request'}, 400)
                 action, data = result
@@ -233,4 +247,4 @@ class ActionView(BaseView):
             return reply({'status': 'service_failed'}, 502)
         finally:
             self.hub['busy'].discard(entry.entry_id)
-        return reply({'status': 'ok', 'items': self.items(entry)})
+        return reply({'status': 'ok', 'items': self.items(entry, request.headers.get('X-Fit-Features') == 'equipment1')})

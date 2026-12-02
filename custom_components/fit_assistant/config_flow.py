@@ -8,6 +8,7 @@ from .layout import THEMES, ICONS, BACKGROUNDS, room_name, home_entity
 from .trend import PERIODS
 from .protocol import apply_pairing
 from .groups import family, member_choices
+from .equipment import metric_matches
 
 
 def route_url(raw, external=False):
@@ -169,6 +170,8 @@ class FitOptionsFlow(config_entries.OptionsFlow):
             state = self.hass.states.get(candidate)
             families[candidate] = family(candidate, state.attributes if state else {})
         pair_choices = member_choices(entity, self._values, families)
+        metric_kinds = ('power','energy') if entity.startswith('switch.') else ('battery',) if entity.startswith('vacuum.') else ()
+        metric_choices = {kind: [eid for eid in self._values.get('entities',[]) if eid.startswith('sensor.') and metric_matches(self.hass.states.get(eid),kind)] for kind in metric_kinds}
         errors = {}
         if user_input is not None:
             label = user_input.get('label', '').strip()
@@ -184,12 +187,17 @@ class FitOptionsFlow(config_entries.OptionsFlow):
                 errors['base'] = 'invalid_pair'
             elif len(label)>60 or len(group)>24 or theme not in THEMES or background not in BACKGROUNDS or icon not in ICONS or not -1<=precision<=3 or not 1<=order<=99 or history_hours not in PERIODS:
                 errors['base'] = 'invalid_card'
+            elif any(user_input.get(kind+'_entity','__none__') not in ['__none__',*metric_choices[kind]] for kind in metric_kinds):
+                errors['base'] = 'invalid_card'
             elif dict(self.config_entry.options) != self._original:
                 return self.async_abort(reason='profile_changed')
             else:
                 cards[entity] = {'label':label,'group':group,'theme':theme,'background':background,'order':order,'icon':icon,'precision':precision,'history_hours':history_hours}
                 cards[entity]['group_members'] = members
                 cards[entity]['favorite'] = bool(user_input.get('favorite',False))
+                for kind in metric_kinds:
+                    eid=user_input.get(kind+'_entity','__none__')
+                    if eid in metric_choices[kind]: cards[entity][kind+'_entity']=eid
                 if entity.startswith('light.') and entity in self._values.get('controls', []):
                     cards[entity]['advanced_controls'] = bool(user_input.get(advanced_field, user_input.get('advanced_controls', current.get('advanced_controls', True))))
                 if user_input.get('another'):
@@ -202,7 +210,7 @@ class FitOptionsFlow(config_entries.OptionsFlow):
             vol.Required('theme', default=current.get('theme','auto')): dropdown(themes),
             vol.Required('background', default=current.get('background','auto')): dropdown([{'value':k,'label':n} for k,n in zip(BACKGROUNDS,(("Автоматически", "Красный", "Оранжевый", "Жёлтый", "Зелёный", "Синий", "Фиолетовый", "Розовый", "Графит", "Бургунди", "Малиновый", "Лавандовый", "Бирюзовый", "Янтарный", "Голубой", "Индиго", "Мятный") if self.hass.config.language == 'ru' else ("Automatic", "Red", "Orange", "Yellow", "Green", "Blue", "Violet", "Pink", "Graphite", "Burgundy", "Raspberry", "Lavender", "Teal", "Amber", "Cyan", "Indigo", "Mint")))]),
             vol.Required('order', default=current.get('order',selected(self._values).index(entity)+1)): selector.NumberSelector(selector.NumberSelectorConfig(min=1,max=99,step=1,mode=selector.NumberSelectorMode.BOX)),
-            vol.Required('icon', default=current.get('icon','auto')): dropdown([{'value':k,'label':n} for k,n in zip(ICONS,(('Автоматически','Температура','Влажность','Лампочка','Люстра','Светодиодная лента','Выключатель','Розетка','Климат','Шторы','Датчик','Движение','Дверь','Батарея') if self.hass.config.language == 'ru' else ('Automatic','Temperature','Humidity','Bulb','Chandelier','LED strip','Switch','Socket','Climate','Cover','Sensor','Motion','Door','Battery')))]),
+            vol.Required('icon', default=current.get('icon','auto')): dropdown([{'value':k,'label':n} for k,n in zip(ICONS,(('Автоматически','Температура','Влажность','Лампочка','Люстра','Светодиодная лента','Выключатель','Розетка','Климат','Шторы','Датчик','Движение','Дверь','Батарея','Лампа','Потолочный свет','Торшер','Бра','Спот','Реле','Кондиционер','Термостат','Шторы','Жалюзи','Окно','Присутствие','Протечка','Дым','Замок','ТВ','Пылесос','CO₂','Энергия','Освещённость','Давление','Одна клавиша') if self.hass.config.language == 'ru' else ('Automatic','Temperature','Humidity','Bulb','Chandelier','LED strip','Switch','Socket','Climate','Cover','Sensor','Motion','Door','Battery','Lamp','Ceiling light','Floor lamp','Sconce','Spot','Relay','Air conditioner','Thermostat','Curtains','Blinds','Window','Presence','Leak','Smoke','Lock','TV','Vacuum','CO₂','Energy','Illuminance','Pressure','Single key')))]),
             vol.Required('precision', default=current.get('precision',-1)): selector.NumberSelector(selector.NumberSelectorConfig(min=-1,max=3,step=1,mode=selector.NumberSelectorMode.BOX)),
             vol.Required('history_hours', default=str(current.get('history_hours',12))): dropdown([{'value':str(h),'label':str(h) if h else ('Выключено' if self.hass.config.language == 'ru' else 'Off')} for h in PERIODS]),
             vol.Optional('favorite', default=bool(current.get('favorite',False))): bool,
@@ -210,6 +218,11 @@ class FitOptionsFlow(config_entries.OptionsFlow):
         }
         if entity.startswith('light.') and entity in self._values.get('controls', []):
             schema[vol.Optional(advanced_field, default=bool(current.get('advanced_controls', True)))] = bool
+        for kind in metric_kinds:
+            choices=[{'value':'__none__','label':'Нет' if self.hass.config.language=='ru' else 'None'}]
+            for eid in metric_choices[kind]:
+                choices.append({'value':eid,'label':self.hass.states.get(eid).name+' ('+eid+')'})
+            schema[vol.Optional(kind+'_entity',default=current.get(kind+'_entity') if current.get(kind+'_entity') in metric_choices[kind] else '__none__')]=dropdown(choices)
         if pair_choices:
             ru = self.hass.config.language == 'ru'
             options = []

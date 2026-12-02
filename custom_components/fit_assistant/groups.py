@@ -95,6 +95,10 @@ def combine(items, options):
             item['capabilities'] = {'kind':'pair','channels':[{'id':m['id'],'state':s if s in ('on','off') else 'unavailable'} for m,s in zip(members, states)]}
         else:
             cap = shared_caps(kind,members)
+            if kind == 'cover' and any(m.get('capabilities',{}).get('secure') for m in members):
+                cap['secure']=True
+                cap['position']=False
+                cap['art']='door_on'
             cap['members'] = [{'id':m['id'],'name':m['name'],'state':m['state'],'capabilities':m.get('capabilities') or {'kind':kind}} for m in members]
             item['capabilities']=cap
             item['state'] = states[0] if all(s==states[0] for s in states) else ('on' if kind=='light' and 'on' in states else 'mixed')

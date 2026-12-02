@@ -1,7 +1,7 @@
 """Watch presentation only; permissions are enforced separately."""
 THEMES = ("auto", "red", "orange", "yellow", "green", "blue", "violet", "pink", "graphite", "burgundy", "raspberry", "lavender", "teal", "amber", "cyan", "indigo", "mint")
 BACKGROUNDS = THEMES
-ICONS = ('auto', 'temp', 'humidity', 'light', 'chandelier', 'strip', 'power', 'socket', 'climate', 'cover', 'sensor', 'motion', 'door', 'battery')
+ICONS = ('auto', 'temp', 'humidity', 'light', 'chandelier', 'strip', 'power', 'socket', 'climate', 'cover', 'sensor', 'motion', 'door', 'battery', 'bulb', 'ceiling', 'floorlamp', 'sconce', 'spot', 'relay', 'ac', 'thermostat', 'curtain', 'blinds', 'window', 'presence', 'leak', 'smoke', 'lock', 'tv', 'vacuum', 'co2', 'energy', 'lux', 'pressure', 'switch_1')
 
 def room_name(value):
     value = str(value or '').strip()
