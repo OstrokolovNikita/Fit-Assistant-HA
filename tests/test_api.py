@@ -17,8 +17,20 @@ helpers = types.ModuleType('homeassistant.helpers')
 for name in ('area_registry','device_registry','entity_registry'):
     setattr(helpers,name,SimpleNamespace(async_get=lambda hass: SimpleNamespace(async_get=lambda key: None)))
 sys.modules['homeassistant.helpers'] = helpers
-from custom_components.fit_assistant.http import PairView, DashboardView, ActionView
+from custom_components.fit_assistant.http import PairView, DashboardView, ActionView, reply
+import json
 from custom_components.fit_assistant.protocol import PairingPool, digest, matches, apply_pairing
+
+
+class WireEncodingTests(unittest.TestCase):
+    def test_compact_response_preserves_fields_and_escaping(self):
+        data = {'status': 'ok', 'items': [{'name': 'Температура', 'unit': '°C', 'state': '24.1', 'history': {'points': [1, 2, 3]}}]}
+        response = reply(data, 200)
+        self.assertEqual(json.loads(response.body), data)
+        self.assertTrue(response.body.isascii())
+        self.assertLess(len(response.body), len(json.dumps(data).encode('utf-8')))
+        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+        self.assertEqual(reply({'status': 'denied'}, 403).status, 403)
 
 
 class PairingTests(unittest.TestCase):
